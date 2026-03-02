@@ -18,7 +18,6 @@
  * DEPENDENCY (build.gradle.kts -> app level):
  *   implementation("androidx.navigation:navigation-compose:2.7.7")
  */
-
 package com.mathewHaug.stClairBrewShop
 
 import android.os.Bundle
@@ -41,24 +40,40 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
- * Colour Pallette used throughout the app
+ * Colour Palette used throughout the app
  */
 val Espresso    = Color(0xFF2C1810)
 val LatteCreak  = Color(0xFFF5EFE6)
 val CoffeeGold  = Color(0xFFC8963E)
 val MediumRoast = Color(0xFF6B3D2E)
-
-
-// MAIN ACTIVITY
-//Lifecycle callbacks are overridden here so you can watch them fire in Logcat.
-//Filter Logcat by "BrewHouse" to see them.
-
+//Temp global click count as the app wouldnt have access any other way
+var clickCount = 0
 class MainActivity : ComponentActivity() {
+    /** A companion object is Kotlin's version of a static field
+     It belongs to the CLASS itself, not to any instance of it
+     We use it here to define our Bundle key as a constant so we
+     use the exact same string when saving AND restoring if these
+     don't match, the restore will silently fail and return nothing
+     Think of it like a shared label on a container that both the
+     person putting stuff in and the person taking it out can see
+    */
+    companion object {
+        const val KEY_CLICK_COUNT = "click_count"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // When the activity is recreated (like after a rotation) Android
+        // passes back the bundle we saved in onSaveInstanceState
+        // If it is null it means this is a fresh launch with nothing to restore.
+        if (savedInstanceState != null) {
+            clickCount = savedInstanceState.getInt(KEY_CLICK_COUNT, 0)
+        }
+
         Log.d("BrewHouse", "onCreate called")
 
         setContent {
@@ -92,15 +107,21 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         Log.d("BrewHouse", "onDestroy called")
     }
+
+    // Android calls this automatically before destroying the activity
+    // This is our chance to stuff anything we want to survive into the bundle
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_CLICK_COUNT, clickCount)
+    }
 }
 
-
-//NAV HOST
-// This is the root composable every screen in the app will be registered here
+// NAV HOST
+// This is the root composable every screen in the app will be registered here.
 
 @Composable
 fun BrewHouseApp() {
-    //Delegating responsibility to NAV controller
+    // Delegating responsibility to NAV controller
     val navController = rememberNavController()
 
     NavHost(
@@ -114,23 +135,23 @@ fun BrewHouseApp() {
             HomeScreen(navController = navController)
         }
 
-        // TODO Week 10 -add more screens here as we learn them
+        // TODO Week 10: add more screens here as we learn them
         // composable("menu")   { MenuScreen(navController) }
         // composable("cart")   { CartScreen(navController) }
     }
 }
 
-
 // LOGIN SCREEN
-// Username + password fields included currently it auto-login on button click
-// (no validation yet We will add real auth when we get to networking
+// Username + password fields included, currently auto-login on button click.
+// No validation yet We will add real auth when we get to networking
 
 @Composable
 fun LoginScreen(navController: NavController) {
 
-    // State, holds what the user is typing
-    var username by rememberSavable { mutableStateOf("") }
-    var password by rememberSavable { mutableStateOf("") }
+    // rememberSaveable works like remember but also survives screen rotation.
+    // This is the Compose equivalent of saving to a Bundle manually.
+    var username by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -141,7 +162,7 @@ fun LoginScreen(navController: NavController) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        //App Name / Logo placeholder
+        // App Name / Logo placeholder
         Text(
             text = "BrewHouse",
             fontSize = 42.sp,
@@ -157,7 +178,7 @@ fun LoginScreen(navController: NavController) {
 
         Spacer(modifier = Modifier.height(48.dp))
 
-        //Username field
+        // Username field
         OutlinedTextField(
             value = username,
             onValueChange = { username = it },
@@ -173,7 +194,7 @@ fun LoginScreen(navController: NavController) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        //Password field
+        // Password field
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
@@ -190,13 +211,13 @@ fun LoginScreen(navController: NavController) {
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        //Login button — navigates to Home (auto-login for now)
+        // Login button navigates to Home (auto-login for now)
         Button(
             onClick = {
-                // TODO Week 11 validate credentials against API
+                // TODO Week 11: validate credentials against API
                 // For now: any input logs in automatically
                 navController.navigate("home") {
-                    //Clear login from back stack so Back doesn't return to it
+                    // Clear login from back stack so Back does not return to it
                     popUpTo("login") { inclusive = true }
                 }
             },
@@ -216,13 +237,17 @@ fun LoginScreen(navController: NavController) {
     }
 }
 
-
 // HOME SCREEN
 // Placeholder we'll build this out in class. Will eventually show the menu,
 // orders, etc.
 
 @Composable
 fun HomeScreen(navController: NavController) {
+
+    //This local state reads the current clickCount from MainActivity.
+    //When the button is clicked we update both the local state (to trigger recomposition and update the UI)
+    var count by remember { mutableStateOf(clickCount) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -250,6 +275,31 @@ fun HomeScreen(navController: NavController) {
             fontSize = 14.sp,
             color = MediumRoast
         )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Click counter saved via Bundle.
+        //Click the button then rotate the screen The count should survive
+        //because we save it in onSaveInstanceState and restore it in onCreate.
+        Text(
+            text = "Click Count: $count",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Espresso
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                count++
+                //We also update the MainActivity variable so onSaveInstanceState has the latest value to write to the Bundle.
+                clickCount = count
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+        ) {
+            Text("Click Me", color = CoffeeGold)
+        }
 
         Spacer(modifier = Modifier.height(40.dp))
 
