@@ -20,12 +20,17 @@
  */
 package com.mathewHaug.stClairBrewShop
 
+import android.content.Intent
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,6 +46,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mathewHaug.stClairBrewShop.models.Brewery
+import com.mathewHaug.stClairBrewShop.viewModel.BreweryUiState
+import com.mathewHaug.stClairBrewShop.viewModel.BreweryViewModel
 
 /**
  * Colour Palette used throughout the app
@@ -123,21 +135,33 @@ class MainActivity : ComponentActivity() {
 fun BrewHouseApp() {
     // Delegating responsibility to NAV controller
     val navController = rememberNavController()
+    //Create a var to hold the viewmodel
+    val breweryViewModel: BreweryViewModel = viewModel()
 
+    //Add the view model to all screens
     NavHost(
         navController = navController,
         startDestination = "login"
     ) {
+        //WE will need to update the function signitures to accept a view model
         composable("login") {
-            LoginScreen(navController = navController)
+            LoginScreen(
+                navController = navController,
+                viewModel = breweryViewModel
+            )
         }
         composable("home") {
-            HomeScreen(navController = navController)
+            HomeScreen(
+                navController = navController,
+                viewModel = breweryViewModel
+            )
         }
-
-        // TODO Week 10: add more screens here as we learn them
-        // composable("menu")   { MenuScreen(navController) }
-        // composable("cart")   { CartScreen(navController) }
+        composable("menu") {
+            BreweryScreen(
+                navController = navController,
+                viewModel = breweryViewModel
+            )
+        }
     }
 }
 
@@ -146,7 +170,7 @@ fun BrewHouseApp() {
 // No validation yet We will add real auth when we get to networking
 
 @Composable
-fun LoginScreen(navController: NavController) {
+fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
 
     // rememberSaveable works like remember but also survives screen rotation.
     // This is the Compose equivalent of saving to a Bundle manually.
@@ -242,7 +266,7 @@ fun LoginScreen(navController: NavController) {
 // orders, etc.
 
 @Composable
-fun HomeScreen(navController: NavController) {
+fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
 
     //This local state reads the current clickCount from MainActivity.
     //When the button is clicked we update both the local state (to trigger recomposition and update the UI)
@@ -303,9 +327,137 @@ fun HomeScreen(navController: NavController) {
 
         Spacer(modifier = Modifier.height(40.dp))
 
+        // Implicit Intent open the phone dialer with St Clairs number
+        //LocalContext is how we get access to android context inside a composable
+
+        val context = LocalContext.current
+
+        Button(
+            onClick = {
+                val intent = Intent(Intent.ACTION_DIAL).apply {
+                    //Uri is similar to URL
+                    data = Uri.parse("tel:5199661656")
+                }
+                context.startActivity(intent)
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+        ) {
+            Text("Call St. Clair College", color = CoffeeGold)
+        }
+
+        Button(
+            onClick = {
+                navController.navigate("menu")
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+        ) {
+            Text(
+                text = "View Breweries",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = CoffeeGold
+            )
+        }
         // TODO Week 9 in-class: add a "View Menu" button
         // that navigates to composable("menu")
 
         // TODO Week 10: load and display the menu from local storage
+    }
+}
+
+@Composable
+fun BreweryScreen(
+    navController: NavController,
+    viewModel: BreweryViewModel
+) {
+    // Collect the current UI state from the ViewModel
+    //Any time the state changes, Compose will recompose this screen
+    val uiState by viewModel.uiState.collectAsState()
+
+    // We use a when expression to handle all three possible states
+    // The compiler will warn us if we forget to handle one
+    when (uiState) {
+
+        // State 1 Loading: show a spinner while the API call is in progress
+        is BreweryUiState.Loading -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = CoffeeGold)
+            }
+        }
+
+        // State 2 Success: we have data, show it in a scrollable list
+        is BreweryUiState.Success -> {
+            val breweries = (uiState as BreweryUiState.Success).breweries
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LatteCreak)
+                    .padding(16.dp)
+            ) {
+                items(breweries) { brewery ->
+                    //see - highly modular - another element
+                    BreweryCard(brewery = brewery)
+                }
+            }
+        }
+
+        // State 3 Error: something went wrong, show the error message
+        is BreweryUiState.Error -> {
+            val message = (uiState as BreweryUiState.Error).message
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = message, color = Color.Red)
+            }
+        }
+    }
+}
+
+@Composable
+fun BreweryCard(brewery: Brewery) {
+    // Card is a material design component that gives us
+    // a nice elevated box to display our brewery info
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        shape = RoundedCornerShape(8.dp), // rounded corners
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp) // gives us the drop shadow
+    ) {
+        // Column stacks our text elements vertically inside the card
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            // Brewery name - largest and boldest text
+            Text(
+                text = brewery.name,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Espresso
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            // Combine city and province into one string useing string templates
+            Text(
+                text = "${brewery.city}, ${brewery.state_province}",
+                fontSize = 14.sp,
+                color = MediumRoast
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            // brewery type - micro, large, brewpub etc
+            Text(
+                text = "Type: ${brewery.brewery_type}",
+                fontSize = 12.sp,
+                color = CoffeeGold // uses our apps colour palette
+            )
+        }
     }
 }

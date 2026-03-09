@@ -51,8 +51,11 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     //Nav compose gradle dependancy
     implementation("androidx.navigation:navigation-compose:2.7.7")
-
-
+    //RetroFit Dependancies
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
