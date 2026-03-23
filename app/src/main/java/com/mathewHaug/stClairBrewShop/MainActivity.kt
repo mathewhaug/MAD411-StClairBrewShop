@@ -56,22 +56,24 @@ import com.mathewHaug.stClairBrewShop.viewModel.BreweryViewModel
 
 /**
  * Colour Palette used throughout the app
+ *
+ * Updated for Beer Theme
  */
-val Espresso    = Color(0xFF2C1810)
-val LatteCreak  = Color(0xFFF5EFE6)
-val CoffeeGold  = Color(0xFFC8963E)
-val MediumRoast = Color(0xFF6B3D2E)
+val HopGreen    = Color(0xFF2D5016)
+val BarleyCream = Color(0xFFFDF6E3)
+val AmberAle    = Color(0xFFD47C0F)
+val DarkMalt    = Color(0xFF5C3A1E)
 //Temp global click count as the app wouldnt have access any other way
 var clickCount = 0
 class MainActivity : ComponentActivity() {
     /** A companion object is Kotlin's version of a static field
-     It belongs to the CLASS itself, not to any instance of it
-     We use it here to define our Bundle key as a constant so we
-     use the exact same string when saving AND restoring if these
-     don't match, the restore will silently fail and return nothing
-     Think of it like a shared label on a container that both the
-     person putting stuff in and the person taking it out can see
-    */
+    It belongs to the CLASS itself, not to any instance of it
+    We use it here to define our Bundle key as a constant so we
+    use the exact same string when saving AND restoring if these
+    don't match, the restore will silently fail and return nothing
+    Think of it like a shared label on a container that both the
+    person putting stuff in and the person taking it out can see
+     */
     companion object {
         const val KEY_CLICK_COUNT = "click_count"
     }
@@ -180,7 +182,7 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LatteCreak)
+            .background(BarleyCream)
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -191,13 +193,13 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
             text = "BrewHouse",
             fontSize = 42.sp,
             fontWeight = FontWeight.Bold,
-            color = Espresso
+            color = HopGreen
         )
 
         Text(
-            text = "Your Campus Coffee Co.",
+            text = "Your Campus Brew Co.",
             fontSize = 15.sp,
-            color = MediumRoast
+            color = DarkMalt
         )
 
         Spacer(modifier = Modifier.height(48.dp))
@@ -210,9 +212,9 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = CoffeeGold,
-                focusedLabelColor = CoffeeGold,
-                cursorColor = Espresso
+                focusedBorderColor = AmberAle,
+                focusedLabelColor = AmberAle,
+                cursorColor = HopGreen
             )
         )
 
@@ -227,9 +229,9 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = CoffeeGold,
-                focusedLabelColor = CoffeeGold,
-                cursorColor = Espresso
+                focusedBorderColor = AmberAle,
+                focusedLabelColor = AmberAle,
+                cursorColor = HopGreen
             )
         )
 
@@ -249,13 +251,13 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+            colors = ButtonDefaults.buttonColors(containerColor = HopGreen)
         ) {
             Text(
                 text = "Login",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = CoffeeGold
+                color = AmberAle
             )
         }
     }
@@ -275,13 +277,13 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LatteCreak)
+            .background(BarleyCream)
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "☕",
+            text = "🍺",
             fontSize = 64.sp
         )
 
@@ -291,13 +293,13 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
             text = "Welcome to BrewHouse!",
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
-            color = Espresso
+            color = HopGreen
         )
 
         Text(
             text = "Home screen: more coming soon!",
             fontSize = 14.sp,
-            color = MediumRoast
+            color = DarkMalt
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -309,7 +311,7 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
             text = "Click Count: $count",
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            color = Espresso
+            color = HopGreen
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -320,9 +322,9 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
                 //We also update the MainActivity variable so onSaveInstanceState has the latest value to write to the Bundle.
                 clickCount = count
             },
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+            colors = ButtonDefaults.buttonColors(containerColor = HopGreen)
         ) {
-            Text("Click Me", color = CoffeeGold)
+            Text("Click Me", color = AmberAle)
         }
 
         Spacer(modifier = Modifier.height(40.dp))
@@ -340,9 +342,9 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
                 }
                 context.startActivity(intent)
             },
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+            colors = ButtonDefaults.buttonColors(containerColor = HopGreen)
         ) {
-            Text("Call St. Clair College", color = CoffeeGold)
+            Text("Call St. Clair College", color = AmberAle)
         }
 
         Button(
@@ -353,13 +355,13 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso)
+            colors = ButtonDefaults.buttonColors(containerColor = HopGreen)
         ) {
             Text(
                 text = "View Breweries",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = CoffeeGold
+                color = AmberAle
             )
         }
         // TODO Week 9 in-class: add a "View Menu" button
@@ -388,7 +390,7 @@ fun BreweryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = CoffeeGold)
+                CircularProgressIndicator(color = AmberAle)
             }
         }
 
@@ -398,7 +400,7 @@ fun BreweryScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(LatteCreak)
+                    .background(BarleyCream)
                     .padding(16.dp)
             ) {
                 items(breweries) { brewery ->
@@ -442,21 +444,21 @@ fun BreweryCard(brewery: Brewery) {
                 text = brewery.name,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Espresso
+                color = HopGreen
             )
             Spacer(modifier = Modifier.height(4.dp))
             // Combine city and province into one string useing string templates
             Text(
                 text = "${brewery.city}, ${brewery.state_province}",
                 fontSize = 14.sp,
-                color = MediumRoast
+                color = DarkMalt
             )
             Spacer(modifier = Modifier.height(4.dp))
             // brewery type - micro, large, brewpub etc
             Text(
                 text = "Type: ${brewery.brewery_type}",
                 fontSize = 12.sp,
-                color = CoffeeGold // uses our apps colour palette
+                color = AmberAle // uses our apps colour palette
             )
         }
     }
