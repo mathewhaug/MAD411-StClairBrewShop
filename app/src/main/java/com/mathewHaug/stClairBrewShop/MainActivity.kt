@@ -53,6 +53,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mathewHaug.stClairBrewShop.models.Brewery
 import com.mathewHaug.stClairBrewShop.viewModel.BreweryUiState
 import com.mathewHaug.stClairBrewShop.viewModel.BreweryViewModel
+//Context Import
+import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Colour Palette used throughout the app
@@ -174,10 +177,19 @@ fun BrewHouseApp() {
 @Composable
 fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
 
+    //Get refrence to local context
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("brewhouse_prefs", Context.MODE_PRIVATE)
+
     // rememberSaveable works like remember but also survives screen rotation.
     // This is the Compose equivalent of saving to a Bundle manually.
-    var username by rememberSaveable { mutableStateOf("") }
+   //OLD  var username by rememberSaveable { mutableStateOf("") }
+    //Getting from sharedPref iff it exists
+    var username by rememberSaveable {
+        mutableStateOf(prefs.getString("username", "") ?: "")
+    }
     var password by rememberSaveable { mutableStateOf("") }
+
 
     Column(
         modifier = Modifier
@@ -242,6 +254,8 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
             onClick = {
                 // TODO Week 11: validate credentials against API
                 // For now: any input logs in automatically
+                //Store Saved creds
+                prefs.edit() { putString("username", username) }
                 navController.navigate("home") {
                     // Clear login from back stack so Back does not return to it
                     popUpTo("login") { inclusive = true }
