@@ -1,6 +1,11 @@
 package com.mathewHaug.stClairBrewShop.models
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+//New
+@Entity(tableName = "breweries")
 data class Brewery(
+    @PrimaryKey
     val id: String,
     val name: String,
     val brewery_type: String,

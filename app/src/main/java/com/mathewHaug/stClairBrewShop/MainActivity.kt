@@ -183,7 +183,7 @@ fun LoginScreen(navController: NavController, viewModel: BreweryViewModel) {
 
     // rememberSaveable works like remember but also survives screen rotation.
     // This is the Compose equivalent of saving to a Bundle manually.
-   //OLD  var username by rememberSaveable { mutableStateOf("") }
+    //OLD  var username by rememberSaveable { mutableStateOf("") }
     //Getting from sharedPref iff it exists
     var username by rememberSaveable {
         mutableStateOf(prefs.getString("username", "") ?: "")
@@ -393,45 +393,105 @@ fun BreweryScreen(
     // Collect the current UI state from the ViewModel
     //Any time the state changes, Compose will recompose this screen
     val uiState by viewModel.uiState.collectAsState()
+    //grab the current filter so we can highlight whats selected
+    val selectedCountry by viewModel.selectedCountry.collectAsState()
+
+    //hardcoded list for now, could pull distinct countries from room later
+    val countries = listOf("All", "Canada", "United States", "England", "Ireland", "South Korea")
+
+    //track whether the dropdown is open or closed
+    var expanded by remember { mutableStateOf(false) }
 
     // We use a when expression to handle all three possible states
     // The compiler will warn us if we forget to handle one
-    when (uiState) {
-
-        // State 1 Loading: show a spinner while the API call is in progress
-        is BreweryUiState.Loading -> {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BarleyCream)
+            .statusBarsPadding()
+    ) {
+        //filter bar sits above the list
+        //Box wraps the button and the dropdown so the menu anchors to the button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            //the button that opens the dropdown
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = HopGreen)
             ) {
-                CircularProgressIndicator(color = AmberAle)
+                Text(
+                    text = if (selectedCountry == "All") "Filter by Country" else selectedCountry,
+                    fontWeight = FontWeight.Bold
+                )
             }
-        }
 
-        // State 2 Success: we have data, show it in a scrollable list
-        is BreweryUiState.Success -> {
-            val breweries = (uiState as BreweryUiState.Success).breweries
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(BarleyCream)
-                    .padding(16.dp)
+            //material3 dropdown, it pops open anchored to the Box
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
             ) {
-                items(breweries) { brewery ->
-                    //see - highly modular - another element
-                    BreweryCard(brewery = brewery)
+                countries.forEach { country ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = country,
+                                //bold the one thats currently picked so its obvious
+                                fontWeight = if (country == selectedCountry) FontWeight.Bold else FontWeight.Normal,
+                                color = if (country == selectedCountry) AmberAle else DarkMalt
+                            )
+                        },
+                        onClick = {
+                            //tell the viewmodel to switch the room query
+                            viewModel.setCountryFilter(country)
+                            expanded = false
+                        }
+                    )
                 }
             }
         }
 
-        // State 3 Error: something went wrong, show the error message
-        is BreweryUiState.Error -> {
-            val message = (uiState as BreweryUiState.Error).message
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = message, color = Color.Red)
+        //now the actual content based on state
+        when (uiState) {
+
+            // State 1 Loading: show a spinner while the API call is in progress
+            is BreweryUiState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = AmberAle)
+                }
+            }
+
+            // State 2 Success: we have data, show it in a scrollable list
+            is BreweryUiState.Success -> {
+                val breweries = (uiState as BreweryUiState.Success).breweries
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    items(breweries) { brewery ->
+                        //see - highly modular - another element
+                        BreweryCard(brewery = brewery)
+                    }
+                }
+            }
+
+            // State 3 Error: something went wrong, show the error message
+            is BreweryUiState.Error -> {
+                val message = (uiState as BreweryUiState.Error).message
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = message, color = Color.Red)
+                }
             }
         }
     }
