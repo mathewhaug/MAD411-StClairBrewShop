@@ -35,4 +35,8 @@ interface BreweryDao {
     @Query("DELETE FROM breweries")
     suspend fun deleteAll()
 
+    // Used by the detail screen to load a single brewery by its ID.
+    @Query("SELECT * FROM breweries WHERE id = :id")
+    suspend fun getBreweryById(id: String): Brewery?
+
 }

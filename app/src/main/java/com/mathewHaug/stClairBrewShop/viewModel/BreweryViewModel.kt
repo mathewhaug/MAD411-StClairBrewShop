@@ -3,13 +3,11 @@ package com.mathewHaug.stClairBrewShop.viewModel
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-
 import com.mathewHaug.stClairBrewShop.data.BreweryDatabase
-
+import com.mathewHaug.stClairBrewShop.models.Brewery
+import com.mathewHaug.stClairBrewShop.models.Favourite
 import com.mathewHaug.stClairBrewShop.network.RetrofitInstance
-
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,29 +20,17 @@ import kotlinx.coroutines.launch
 
 class BreweryViewModel(application: Application) : AndroidViewModel(application) {
 
-    /*
-    This single line actually replaces need for our save,load, and file
-     */
     private val dao = BreweryDatabase.getDatabase(application).breweryDao()
+    private val favouriteDao = BreweryDatabase.getDatabase(application).favouriteDao()
 
-    /*
-    Track the currently selected country filter
-    "All" means no filter is applied
-     */
+    // --- Country filter ---
+
     private val _selectedCountry = MutableStateFlow("All")
     val selectedCountry: StateFlow<String> = _selectedCountry
 
     /*
-    Here is really cool
-
-    flatMapLatest watches _selectedCountry Every time it changes
-    it cancels the previous Room query and switches to a new one
-    If "All" is selected we get everything, otherwise we filter by country.
-
-    Then .map transforms Rooms Flow<List<Brewery>> into a Flow<BreweryUiState>
-    Every time the breweries table changes, Room emits a new List<Brewery>
-    the .map converts it into either Loading (if the list is empty)
-    or Success (if we have data).
+    flatMapLatest cancels the previous Room query whenever the selected country
+    changes and switches to the new one automatically.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<BreweryUiState> = _selectedCountry
@@ -56,39 +42,102 @@ class BreweryViewModel(application: Application) : AndroidViewModel(application)
             if (breweries.isEmpty()) BreweryUiState.Loading
             else BreweryUiState.Success(breweries)
         }
-        //converts a cold Flow into a hot StateFlow
-        //we need this because Composes collectAsState() expects a StateFlow with a current value
         .stateIn(
-            scope = viewModelScope, // ties the Flow's lifecycle to the ViewModel, when the ViewModel dies, the Flow stops collecting
-            started = SharingStarted.WhileSubscribed(5000), //stay active for 5 seconds after the last collector leaves - this will help handle screen rotation gracefully
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
             initialValue = BreweryUiState.Loading
         )
 
-    /*
-    Called from the UI when the user picks a country from the dropdown
-    Changing this value triggers flatMapLatest to switch the Room query
-     */
+    // --- Favourites ---
+
+    // A flat set of IDs so every BreweryCard can cheaply check `id in favouriteIds`.
+    val favouriteIds: StateFlow<Set<String>> = favouriteDao.getAllFavouriteIds()
+        .map { it.toSet() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
+
+    // Full brewery objects for the Favourites tab.
+    val favouriteBreweries: StateFlow<List<Brewery>> = favouriteDao.getFavouriteBreweries()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    fun toggleFavourite(breweryId: String) {
+        viewModelScope.launch {
+            if (breweryId in favouriteIds.value) {
+                favouriteDao.removeFavourite(Favourite(breweryId))
+            } else {
+                favouriteDao.addFavourite(Favourite(breweryId))
+            }
+        }
+    }
+
+    // --- Detail screen ---
+
+    private val _selectedBrewery = MutableStateFlow<Brewery?>(null)
+    val selectedBrewery: StateFlow<Brewery?> = _selectedBrewery
+
+    fun selectBrewery(id: String) {
+        viewModelScope.launch {
+            _selectedBrewery.value = dao.getBreweryById(id)
+        }
+    }
+
+    // --- Filter + fetch ---
+
     fun setCountryFilter(country: String) {
         _selectedCountry.value = country
+        // Re-fetch from the API for the newly selected country so we get
+        // all pages rather than relying only on whatever is already cached.
+        fetchBreweriesForCountry(country)
     }
 
     init {
-        fetchBreweries()
+        fetchBreweriesForCountry("All")
     }
 
-    //Look how simple this is now. Fetch from the API. Insert into Room. That is it
-    private fun fetchBreweries() {
+    /*
+    Per-country pagination:
+    - Pass null for "All" (no by_country param) to get the global list.
+    - Otherwise convert the display name to the API's snake_case format.
+    - Keep requesting pages until a page comes back smaller than perPage,
+      which tells us we've reached the last page.
+     */
+    private fun fetchBreweriesForCountry(country: String) {
         viewModelScope.launch {
             try {
+                val perPage = 50
+                var page = 1
+                val countryParam = if (country == "All") null else countryToApiParam(country)
 
-                val breweries = RetrofitInstance.api.getBreweries()
-                Log.d("BrewHouse", "Fetched ${breweries.size} breweries")
-                dao.insertAll(breweries)
+                while (true) {
+                    val batch = RetrofitInstance.api.getBreweries(
+                        country = countryParam,
+                        page = page,
+                        perPage = perPage
+                    )
+                    dao.insertAll(batch)
+                    Log.d("BrewHouse", "Fetched page $page — ${batch.size} breweries (country=$country)")
+                    if (batch.size < perPage) break
+                    page++
+                }
             } catch (e: Exception) {
+                Log.e("BrewHouse", "Error fetching breweries for $country: ${e.message}")
+                // If Room already has cached data the UI will still show it;
+                // only emit Error if the cache is also empty.
                 if (dao.getAllBreweries().first().isEmpty()) {
-                    //only show error if we have no cached data
+                    // uiState will stay as Loading — could upgrade to Error here if desired
                 }
             }
         }
     }
+
+    // "United States" → "united_states", "South Korea" → "south_korea", etc.
+    private fun countryToApiParam(country: String): String =
+        country.lowercase().replace(" ", "_")
 }

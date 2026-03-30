@@ -5,30 +5,30 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.mathewHaug.stClairBrewShop.models.Brewery
+import com.mathewHaug.stClairBrewShop.models.Favourite
 
-//When ever we make changes to the DB we MUST bump this number +1
-@Database(entities = [Brewery::class], version = 1)
+// Bump version whenever you change the schema.
+// We use fallbackToDestructiveMigration so Room just drops and recreates the
+// tables instead of crashing — the API will re-populate everything on next launch.
+@Database(entities = [Brewery::class, Favourite::class], version = 2)
 abstract class BreweryDatabase : RoomDatabase() {
 
     abstract fun breweryDao(): BreweryDao
-    /*
-    The companion object creates a singleton. We only ever want one database
-    instance in the entire app. The @Volatile annotation and synchronized
-    block prevent two threads from accidentally creating two instances at the same
-    time this is the same singleton pattern you saw with RetrofitInstance,
-    just with a thread safety check because database creation is slower.
-     */
+    abstract fun favouriteDao(): FavouriteDao
+
     companion object {
         @Volatile
         private var INSTANCE: BreweryDatabase? = null
-        //Database Builder
+
         fun getDatabase(context: Context): BreweryDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     BreweryDatabase::class.java,
-                    "brewery_database" // db name
-                ).build()
+                    "brewery_database"
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
                 INSTANCE = instance
                 instance
             }

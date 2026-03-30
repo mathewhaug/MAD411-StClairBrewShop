@@ -2,7 +2,7 @@ package com.mathewHaug.stClairBrewShop.models
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-//New
+
 @Entity(tableName = "breweries")
 data class Brewery(
     @PrimaryKey
@@ -12,6 +12,9 @@ data class Brewery(
     val city: String,
     val state_province: String,
     val country: String,
-    val phone: String?, //<- Optionals
-    val website_url: String? // <- optionals
+    val phone: String?,
+    val website_url: String?,
+    //returned by the API used for the map pin on the detail screen
+    val latitude: String?,
+    val longitude: String?
 )
