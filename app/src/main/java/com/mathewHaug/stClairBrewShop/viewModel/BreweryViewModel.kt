@@ -77,7 +77,7 @@ class BreweryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- Detail screen ---
+    // Detail screen
 
     private val _selectedBrewery = MutableStateFlow<Brewery?>(null)
     val selectedBrewery: StateFlow<Brewery?> = _selectedBrewery

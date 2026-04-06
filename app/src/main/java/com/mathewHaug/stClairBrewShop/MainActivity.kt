@@ -14,12 +14,21 @@
  *   - Favourites tab (bottom navigation)
  *   - Brewery detail screen with Google Maps (see ui/BreweryDetailScreen.kt)
  *   - Per-country pagination — no more 200-result cap
+ *
+ * WEEK 14 additions:
+ *   - Foreground sync service (services/BrewerySyncService.kt)
+ *   - WorkManager cache cleanup (services/CacheCleanupWorker.kt)
+ *   - Network change BroadcastReceiver (receivers/NetworkChangeReceiver.kt)
  */
 package com.mathewHaug.stClairBrewShop
 
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -41,16 +50,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.mathewHaug.stClairBrewShop.receivers.NetworkChangeReceiver
+import com.mathewHaug.stClairBrewShop.services.BrewerySyncService
+import com.mathewHaug.stClairBrewShop.services.CacheCleanupWorker
 import com.mathewHaug.stClairBrewShop.ui.BreweryDetailScreen
 import com.mathewHaug.stClairBrewShop.ui.BreweryListScreen
 import com.mathewHaug.stClairBrewShop.ui.FavouritesScreen
 import com.mathewHaug.stClairBrewShop.viewModel.BreweryViewModel
+import java.util.concurrent.TimeUnit
 
 /**
  * Colour Palette used throughout the app — defined here so all screens can import them.
@@ -69,12 +89,43 @@ class MainActivity : ComponentActivity() {
         const val KEY_CLICK_COUNT = "click_count"
     }
 
+    //hold a reference so we can unregister it in onDestroy
+    //if we dont unregister it we get a memory leak
+    private lateinit var networkReceiver: NetworkChangeReceiver
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             clickCount = savedInstanceState.getInt(KEY_CLICK_COUNT, 0)
         }
         Log.d("BrewHouse", "onCreate called")
+
+        //ask for notification permission on android 13+ (API 33)
+        //without this the user wont see any of our notifications
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                    1001
+                )
+            }
+        }
+
+        //register the network change receiver dynamically
+        //we do this here instead of the manifest because android 7+ restricts
+        //manifest registered CONNECTIVITY_CHANGE receivers
+        networkReceiver = NetworkChangeReceiver()
+        val filter = IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION)
+        registerReceiver(networkReceiver, filter)
+
+        //schedule the cache cleanup worker
+        //runs once a day when theres an internet connection
+        //KEEP policy means if theres already one scheduled dont stack another
+        scheduleCacheCleanup()
+
         setContent {
             MaterialTheme {
                 BrewHouseApp()
@@ -86,11 +137,39 @@ class MainActivity : ComponentActivity() {
     override fun onResume()  { super.onResume();  Log.d("BrewHouse", "onResume called") }
     override fun onPause()   { super.onPause();   Log.d("BrewHouse", "onPause called") }
     override fun onStop()    { super.onStop();    Log.d("BrewHouse", "onStop called") }
-    override fun onDestroy() { super.onDestroy(); Log.d("BrewHouse", "onDestroy called") }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d("BrewHouse", "onDestroy called")
+        //unregister the receiver so we dont leak it
+        unregisterReceiver(networkReceiver)
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_CLICK_COUNT, clickCount)
+    }
+
+    /*
+     schedules a periodic cache cleanup worker that runs once a day
+     only when theres an internet connection. This way stale data
+     gets cleared out automatically and the user always has fresh stuff
+     */
+    private fun scheduleCacheCleanup() {
+        val cleanupRequest = PeriodicWorkRequestBuilder<CacheCleanupWorker>(
+            1, TimeUnit.DAYS
+        ).setConstraints(
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+        ).build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "brewery_cache_cleanup",
+            ExistingPeriodicWorkPolicy.KEEP,
+            cleanupRequest
+        )
+        Log.d("BrewHouse", "cache cleanup worker scheduled")
     }
 }
 
@@ -320,6 +399,23 @@ fun HomeScreen(navController: NavController, viewModel: BreweryViewModel) {
             colors = ButtonDefaults.buttonColors(containerColor = HopGreen)
         ) {
             Text(text = "View Breweries", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AmberAle)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        //kicks off the foreground sync service manually
+        //in a real app you might trigger this on a schedule or on app launch
+        //but a button is nice for demo purposes so we can see it happen
+        Button(
+            onClick = {
+                val syncIntent = Intent(context, BrewerySyncService::class.java)
+                ContextCompat.startForegroundService(context, syncIntent)
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AmberAle)
+        ) {
+            Text(text = "Sync Breweries", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = HopGreen)
         }
     }
 }
